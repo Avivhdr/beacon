@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+Unread now shows who opened each pull request.
+
+- The line under a pull request's title starts with the author's avatar and login. On your own pull requests it says YOUR PR.
+- The avatar turns grey when you have read everything on that pull request.
+- Avatars load from avatars.githubusercontent.com. Beacon does not send your token there.
+
 ## 1.4.0
 
 Unread now shows less activity from pull requests that are not yours.
