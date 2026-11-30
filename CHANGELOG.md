@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0
+
+Unread now shows less activity from pull requests that are not yours.
+
+- Before, after you commented on someone else's pull request, all later comments and reviews with text from anyone came into Unread.
+- Unread no longer shows these items on pull requests that are not yours: new comments from other people, approvals with a note, and change requests. These are for the author, even if you reviewed the pull request.
+- Unread still shows mentions of you or your team, replies in inline threads you wrote in, and comments that quote you.
+- On the conversation tab, people reply by quoting your comment. Beacon now shows that as a reply to you.
+
 ## 1.3.0
 
 Each of your pull requests now has one status in the Mine header.
