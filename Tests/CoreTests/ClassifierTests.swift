@@ -136,6 +136,27 @@ private func kinds(_ detail: PRDetail, since: Double = 0) -> [String: FeedKind] 
     #expect(state.items.allSatisfy { $0.prState == "MERGED" })
 }
 
+@Test func itemsCarryThePRAuthor() {
+    let octocat = Author(login: "octocat", avatarURL: "https://avatars.githubusercontent.com/u/583231?s=64")
+    let items = Classifier.classify(pr(author: octocat, comments: [comment("c1", mona, "@avivhdr see this", at: 1)]), since: t(0), context: ctx)
+    #expect(items.first?.prAuthor == "octocat")
+    #expect(items.first?.prAuthorAvatar == "https://avatars.githubusercontent.com/u/583231?s=64")
+    #expect(items.first?.onMyPR == false)
+}
+
+@Test func mergeFillsInTheAuthorOnSavedItems() throws {
+    // An item saved before Beacon kept the PR author decodes without one.
+    let saved = #"{"items":[{"id":"c1","kind":"comment","actor":"mona","pr":{"owner":"octo-org","name":"frontend","number":1},"prTitle":"Title","prState":"OPEN","onMyPR":true,"snippet":"x","url":"u/c1","createdAt":"1970-01-12T13:46:40Z","read":false}],"checkedAt":{},"threadIds":{}}"#
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+    var state = try decoder.decode(FeedState.self, from: Data(saved.utf8))
+    #expect(state.items.first?.prAuthor == nil)
+
+    state.merge([], for: pr(author: Author(login: "Avivhdr", avatarURL: "https://avatars.githubusercontent.com/u/1?s=64")))
+    #expect(state.items.first?.prAuthor == "Avivhdr")
+    #expect(state.items.first?.prAuthorAvatar == "https://avatars.githubusercontent.com/u/1?s=64")
+}
+
 @Test func parsesPRRefFromAPIURL() {
     #expect(PRRef(apiURL: "https://api.github.com/repos/octo-org/frontend/pulls/128") == PRRef(owner: "octo-org", name: "frontend", number: 128))
     #expect(PRRef(apiURL: "https://api.github.com/repos/octo-org/frontend/issues/1") == nil)

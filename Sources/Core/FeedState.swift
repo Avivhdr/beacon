@@ -20,6 +20,8 @@ public struct FeedState: Codable {
         for i in items.indices where items[i].pr == pr.ref {
             items[i].prState = pr.state
             items[i].prTitle = pr.title
+            items[i].prAuthor = pr.author?.login
+            items[i].prAuthorAvatar = pr.author?.avatarURL
         }
         let known = Set(items.map(\.id))
         let added = incoming.filter { !known.contains($0.id) }

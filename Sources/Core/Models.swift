@@ -27,10 +27,13 @@ public struct PRRef: Hashable, Codable {
 public struct Author: Hashable {
     public var login: String
     public var isBot: Bool
+    /// Only loaded for a pull request's author.
+    public var avatarURL: String?
 
-    public init(login: String, isBot: Bool = false) {
+    public init(login: String, isBot: Bool = false, avatarURL: String? = nil) {
         self.login = login
         self.isBot = isBot
+        self.avatarURL = avatarURL
     }
 }
 
@@ -114,12 +117,15 @@ public struct FeedItem: Codable, Identifiable, Hashable {
     public var prTitle: String
     public var prState: String
     public var onMyPR: Bool
+    /// Login of whoever opened the pull request. nil for items saved before Beacon kept it, or a deleted account.
+    public var prAuthor: String?
+    public var prAuthorAvatar: String?
     public var snippet: String
     public var url: String
     public var createdAt: Date
     public var read: Bool
 
-    public init(id: String, kind: FeedKind, team: String? = nil, actor: String, pr: PRRef, prTitle: String, prState: String, onMyPR: Bool, snippet: String, url: String, createdAt: Date, read: Bool = false) {
+    public init(id: String, kind: FeedKind, team: String? = nil, actor: String, pr: PRRef, prTitle: String, prState: String, onMyPR: Bool, prAuthor: String? = nil, prAuthorAvatar: String? = nil, snippet: String, url: String, createdAt: Date, read: Bool = false) {
         self.id = id
         self.kind = kind
         self.team = team
@@ -128,6 +134,8 @@ public struct FeedItem: Codable, Identifiable, Hashable {
         self.prTitle = prTitle
         self.prState = prState
         self.onMyPR = onMyPR
+        self.prAuthor = prAuthor
+        self.prAuthorAvatar = prAuthorAvatar
         self.snippet = snippet
         self.url = url
         self.createdAt = createdAt
@@ -159,6 +167,10 @@ public struct PRThread: Identifiable, Hashable {
     public var title: String { items[0].prTitle }
     public var prState: String { items[0].prState }
     public var isClosed: Bool { items[0].isClosed }
+    public var isMine: Bool { items[0].onMyPR }
+    /// From the newest item that has it, since older items may predate it.
+    public var author: String? { items.lazy.compactMap(\.prAuthor).first }
+    public var authorAvatar: URL? { items.lazy.compactMap(\.prAuthorAvatar).first.flatMap(URL.init(string:)) }
     public var latest: Date { items[0].createdAt }
     public var unreadCount: Int { items.filter { !$0.read }.count }
 

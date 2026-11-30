@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Core
 
-private func item(_ id: String, pr number: Int, at minutes: Double, title: String = "t", read: Bool = false) -> FeedItem {
+private func item(_ id: String, pr number: Int, at minutes: Double, title: String = "t", read: Bool = false, author: String? = "octocat") -> FeedItem {
     FeedItem(
         id: id,
         kind: .comment,
@@ -11,6 +11,7 @@ private func item(_ id: String, pr number: Int, at minutes: Double, title: Strin
         prTitle: title,
         prState: "OPEN",
         onMyPR: true,
+        prAuthor: author,
         snippet: "",
         url: "u/\(id)",
         createdAt: Date(timeIntervalSince1970: 1_000_000 + minutes * 60),
@@ -37,4 +38,10 @@ private func item(_ id: String, pr number: Int, at minutes: Double, title: Strin
 @Test func threadsWithTheSameLatestTimeKeepAStableOrder() {
     let threads = PRThread.group([item("a", pr: 9, at: 10), item("b", pr: 3, at: 10)])
     #expect(threads.map(\.id) == ["octo-org/frontend#3", "octo-org/frontend#9"])
+}
+
+@Test func threadTakesTheAuthorFromTheNewestItemThatHasOne() {
+    let threads = PRThread.group([item("a", pr: 1, at: 10, author: "hubot"), item("b", pr: 1, at: 20, author: nil)])
+    #expect(threads.first?.author == "hubot")
+    #expect(PRThread.group([item("c", pr: 2, at: 10, author: nil)]).first?.author == nil)
 }

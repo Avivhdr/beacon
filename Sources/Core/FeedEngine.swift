@@ -22,6 +22,7 @@ public final class FeedEngine {
     private var me: String?
     private var myTeams: [String] = []
     private var teamMembersCache: (team: String, logins: [String], fetchedAt: Date)?
+    private var authorsBackfilled = false
 
     private let persist: Bool
 
@@ -46,6 +47,7 @@ public final class FeedEngine {
         var errors: [String] = []
         let isFirstRun = state.lastPoll == nil
         let newItems = try await refreshFeed(client: client, errors: &errors)
+        await backfillAuthors(client: client)
         let categories = await refreshCategories(client: client, errors: &errors)
         let mine = await refreshMine(client: client, errors: &errors)
         let merged = await refreshMerged(client: client, errors: &errors)
@@ -102,6 +104,18 @@ public final class FeedEngine {
         }
         let unread = Set(state.items.filter { !$0.read }.map(\.id))
         return added.filter { unread.contains($0.id) }
+    }
+
+    /// Items saved before Beacon kept the PR author have none, and a quiet PR is never loaded again.
+    /// Load those PRs once per launch, so a PR that fails or has a deleted author isn't retried every poll.
+    private func backfillAuthors(client: GitHubClient) async {
+        guard !authorsBackfilled else { return }
+        authorsBackfilled = true
+        let refs = Set(state.items.filter { $0.prAuthor == nil }.map(\.pr))
+        guard !refs.isEmpty else { return }
+        for case .success(let detail) in await fetchDetails(Array(refs), client: client).values {
+            state.merge([], for: detail)
+        }
     }
 
     private func fetchDetails(_ refs: [PRRef], client: GitHubClient, concurrency: Int = 8) async -> [PRRef: Result<PRDetail, Error>] {

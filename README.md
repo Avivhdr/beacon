@@ -55,7 +55,7 @@ If an organization uses SAML single sign-on, authorize the `gh` token for that o
 
 ## Privacy
 
-The token stays on your Mac. Beacon sends it only to `api.github.com`. There is no analytics, and there is no other server.
+The token stays on your Mac. Beacon sends it only to `api.github.com`. Avatars load from `avatars.githubusercontent.com`, without the token. There is no analytics, and there is no other server.
 
 The website is <https://beacon-for-github.vercel.app>.
 
@@ -82,7 +82,7 @@ Beacon polls `/notifications?participating=true` for pull requests with new acti
 | Review requests | no, they are in the review count |
 | Bots, `ignoredUsers`, your own activity | no |
 
-Items on the same pull request sit together under its title, and each day lists the pull requests with activity that day, newest first. A pull request with activity across several days shows up under the day of its newest item. Click a pull request's title to fold it. Folded, it keeps one dot per item and its unread count, and it stays folded until you click it again. Hover the title for buttons that copy its link, open the pull request, or mark all of its items read.
+Items on the same pull request sit together under its title, and each day lists the pull requests with activity that day, newest first. Under the title, the avatar and login of whoever opened the pull request come before its number. On your own pull requests it says YOUR PR instead of your login. The avatar turns grey once everything on that pull request is read. A pull request with activity across several days shows up under the day of its newest item. Click a pull request's title to fold it. Folded, it keeps one dot per item and its unread count, and it stays folded until you click it again. Hover the title for buttons that copy its link, open the pull request, or mark all of its items read.
 
 Opening an item marks it read. The check button on hover marks it read without opening it. The link button next to it copies the link to that comment or review. Pull requests in the Reviews and Mine tabs have the same link button on hover, and every row has "Copy Link" in its right-click menu. When a pull request has no unread items left, Beacon marks that GitHub notification thread read too. Anything you read on github.com is marked read here.
 

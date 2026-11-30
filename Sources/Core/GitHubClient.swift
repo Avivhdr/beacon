@@ -155,8 +155,9 @@ public final class GitHubClient {
     private struct GQLActor: Decodable {
         var login: String
         var typename: String
-        enum CodingKeys: String, CodingKey { case login, typename = "__typename" }
-        var author: Author { Author(login: login, isBot: typename == "Bot" || login.hasSuffix("[bot]")) }
+        var avatarUrl: String?
+        enum CodingKeys: String, CodingKey { case login, avatarUrl, typename = "__typename" }
+        var author: Author { Author(login: login, isBot: typename == "Bot" || login.hasSuffix("[bot]"), avatarURL: avatarUrl) }
     }
 
     private struct Nodes<T: Decodable>: Decodable { var nodes: [T?] }
@@ -175,7 +176,7 @@ public final class GitHubClient {
       repository(owner: $owner, name: $name) {
         pullRequest(number: $number) {
           title url state
-          author { login __typename }
+          author { login __typename avatarUrl(size: 64) }
           comments(last: 100) { nodes { id author { login __typename } body createdAt url } }
           reviews(last: 100) { nodes { id state author { login __typename } body submittedAt url } }
           reviewThreads(last: 100) {

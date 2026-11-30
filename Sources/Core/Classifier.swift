@@ -65,6 +65,7 @@ public enum Classifier {
             items.append(FeedItem(
                 id: id, kind: kind, team: team, actor: author.login, pr: pr.ref,
                 prTitle: pr.title, prState: pr.state, onMyPR: isMyPR,
+                prAuthor: pr.author?.login, prAuthorAvatar: pr.author?.avatarURL,
                 snippet: snippet, url: url, createdAt: date
             ))
         }

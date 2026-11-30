@@ -647,6 +647,11 @@ private struct ThreadHeader: View {
 
     private var unread: Int { thread.unreadCount }
 
+    private var ownerPhrase: String {
+        if thread.isMine { return "your pull request, " }
+        return thread.author.map { "by \($0), " } ?? ""
+    }
+
     var body: some View {
         Button(action: toggle) {
             HStack(alignment: .top, spacing: 9) {
@@ -662,9 +667,14 @@ private struct ThreadHeader: View {
                         .strikethrough(thread.isClosed, color: Palette.faint)
                         .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
-                    Text(verbatim: "\(thread.pr.name)#\(thread.pr.number)" + (thread.isClosed ? " · \(thread.prState.lowercased())" : ""))
-                        .font(.system(size: 10.5, design: .monospaced))
-                        .foregroundStyle(Palette.faint)
+                    HStack(spacing: 6) {
+                        ThreadAuthor(thread: thread, lit: unread > 0)
+                        Text(verbatim: "\(thread.pr.name)#\(thread.pr.number)" + (thread.isClosed ? " · \(thread.prState.lowercased())" : ""))
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundStyle(Palette.faint)
+                            .lineLimit(1)
+                            .layoutPriority(1)
+                    }
                 }
                 Spacer(minLength: 8)
                 HStack(spacing: 8) {
@@ -726,12 +736,45 @@ private struct ThreadHeader: View {
         }
         .help(thread.pr.repo)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(thread.title), \(thread.pr.name) \(thread.pr.number), \(unread) unread")
+        .accessibilityLabel("\(thread.title), \(ownerPhrase)\(thread.pr.name) \(thread.pr.number), \(unread) unread")
         .accessibilityValue(collapsed ? "collapsed" : "expanded")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default, toggle)
         .accessibilityAction(named: "Open pull request", open)
         .accessibilityAction(named: "Mark all read", markRead)
+    }
+}
+
+/// Whose pull request it is, ahead of its number: an avatar and login, or YOUR PR on your own.
+private struct ThreadAuthor: View {
+    let thread: PRThread
+    let lit: Bool
+
+    var body: some View {
+        if thread.isMine || thread.author != nil {
+            HStack(spacing: 6) {
+                // A PR saved before Beacon kept authors has no login until the next sync fills it in.
+                if let author = thread.author {
+                    Avatar(login: author, url: thread.authorAvatar, lit: lit)
+                        .help(thread.isMine ? "Your pull request" : "Opened by \(author)")
+                }
+                if thread.isMine {
+                    Text("Your PR")
+                        .readout(size: 8.5, tracking: 1.2)
+                        .foregroundStyle(lit ? Palette.text : Palette.dim)
+                        .fixedSize()
+                } else if let author = thread.author {
+                    Text(verbatim: author)
+                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(lit ? Palette.dim : Palette.faint)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
+                Text(verbatim: "·")
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(Palette.faint)
+            }
+        }
     }
 }
 
