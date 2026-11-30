@@ -3,21 +3,21 @@
     <channel>
         <title>Beacon</title>
         <item>
-            <title>1.3.0</title>
-            <pubDate>Fri, 30 Oct 2026 16:38:30 +0100</pubDate>
+            <title>1.4.0</title>
+            <pubDate>Mon, 30 Nov 2026 11:09:57 +0100</pubDate>
             <link>https://beacon-for-github.vercel.app</link>
-            <sparkle:version>5</sparkle:version>
-            <sparkle:shortVersionString>1.3.0</sparkle:shortVersionString>
+            <sparkle:version>6</sparkle:version>
+            <sparkle:shortVersionString>1.4.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<p>Each of your pull requests now has one status in the Mine header.</p>
+            <description><![CDATA[<p>Unread now shows less activity from pull requests that are not yours.</p>
 <ul>
-<li>Each pull request sits on one line: Ready, To fix, Failing CI or Waiting. The lines sum to the Mine count.</li>
-<li>Click a line to show only those pull requests. Click it again to show all of them.</li>
-<li>To fix now includes merge conflicts.</li>
-<li>Each row has tags that show its state. The first tag gives the reason for its line.</li>
+<li>Before, after you commented on someone else's pull request, all later comments and reviews with text from anyone came into Unread.</li>
+<li>Unread no longer shows these items on pull requests that are not yours: new comments from other people, approvals with a note, and change requests. These are for the author, even if you reviewed the pull request.</li>
+<li>Unread still shows mentions of you or your team, replies in inline threads you wrote in, and comments that quote you.</li>
+<li>On the conversation tab, people reply by quoting your comment. Beacon now shows that as a reply to you.</li>
 </ul>
 ]]></description>
-            <enclosure url="https://github.com/Avivhdr/beacon/releases/download/v1.3.0/Beacon-1.3.0.zip" length="2763625" type="application/octet-stream" sparkle:edSignature="9cwnENV31SvPqV7J/wfDc1YB2BuuWmhRb3uMqDN8AA0mrdkz/06mPjLpc06KV9+OqV1CcsBGQsiS40o5n7IjBQ=="/>
+            <enclosure url="https://github.com/Avivhdr/beacon/releases/download/v1.4.0/Beacon-1.4.0.zip" length="2766242" type="application/octet-stream" sparkle:edSignature="u2t0yDwamw9CJVv8r8xV/CvzfLl5HA083++sz3xC9QAH782QBB8gU57McRMAvFFynQpRY9CMPtm/y7+MqzyzBg=="/>
         </item>
     </channel>
 </rss>
