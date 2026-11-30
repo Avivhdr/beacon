@@ -73,10 +73,11 @@ Beacon polls `/notifications?participating=true` for pull requests with new acti
 |---|---|
 | Comment on your pull request, on the conversation tab or inline | yes |
 | Changes requested on your pull request | yes |
-| Approval with a body | yes, unless `notifyApprovalsWithComments` is false |
+| Approval with a body on your pull request | yes, unless `notifyApprovalsWithComments` is false |
 | Bare approval | no |
 | Reply in an inline thread you commented in | yes |
-| New comment on someone else's pull request after you commented there | yes |
+| Comment that quotes something you wrote, which is how people reply on the conversation tab | yes |
+| Any other comment or review on someone else's pull request, even after you reviewed it | no |
 | `@you` or `@org/team` mention (a quoted mention does not count) | yes |
 | Review requests | no, they are in the review count |
 | Bots, `ignoredUsers`, your own activity | no |

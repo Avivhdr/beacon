@@ -22,7 +22,7 @@ public struct ClassifierContext {
 /// - mentions of me or one of my teams always count
 /// - a new comment in an inline thread I wrote in is a reply
 /// - on my PR: comments, change requests and reviews with a body count; bare approvals don't
-/// - on someone else's PR: activity counts only after I first commented there
+/// - on someone else's PR: nothing else counts, except a comment that quotes something I wrote
 public enum Classifier {
     private enum Source {
         case comment
@@ -35,11 +35,20 @@ public enum Classifier {
         func isMe(_ author: Author?) -> Bool { author?.login.lowercased() == me }
 
         let isMyPR = isMe(pr.author)
-        // Only things I wrote count as taking part. A bare approval isn't something anyone replies to.
-        let myActivity = pr.comments.filter { isMe($0.author) }.map(\.createdAt)
-            + pr.reviews.filter { isMe($0.author) && (hasText($0.body) || $0.state == "CHANGES_REQUESTED") }.compactMap(\.submittedAt)
-            + pr.threads.joined().filter { isMe($0.author) }.map(\.createdAt)
-        let firstActivity = myActivity.min()
+        // Everything I wrote, without the parts I quoted, to recognize quote replies.
+        let mine: [(text: String, date: Date)] = (
+            pr.comments.filter { isMe($0.author) }.map { ($0.body, $0.createdAt) }
+            + pr.reviews.filter { isMe($0.author) }.compactMap { r in r.submittedAt.map { (r.body, $0) } }
+            + pr.threads.joined().filter { isMe($0.author) }.map { ($0.body, $0.createdAt) }
+        ).map { (collapse(stripQuotes($0.0)).lowercased(), $0.1) }.filter { !$0.text.isEmpty }
+
+        // The conversation tab has no threads, so people reply by quoting. A short quote must match a whole
+        // comment of mine, so quoting someone else's "ok" doesn't count because I once wrote "looks ok".
+        func quotesMe(_ body: String, before date: Date) -> Bool {
+            let quote = quotedText(body).lowercased()
+            guard !quote.isEmpty else { return false }
+            return mine.contains { $0.date < date && ($0.text == quote || (quote.count >= 12 && $0.text.contains(quote))) }
+        }
 
         var items: [FeedItem] = []
 
@@ -48,8 +57,8 @@ public enum Classifier {
             if ctx.ignoreBots && author.isBot { return }
             if ctx.ignoredUsers.contains(author.login.lowercased()) { return }
 
-            let participated = isMyPR || (firstActivity.map { $0 < date } ?? false)
-            guard let (kind, team) = kind(body: body, source: source, isMyPR: isMyPR, participated: participated, ctx: ctx) else { return }
+            let quoted = !isMyPR && quotesMe(body, before: date)
+            guard let (kind, team) = kind(body: body, source: source, isMyPR: isMyPR, quotesMe: quoted, ctx: ctx) else { return }
 
             var snippet = snippetText(body)
             if snippet.isEmpty && kind == .changesRequested { snippet = "Requested changes" }
@@ -76,14 +85,13 @@ public enum Classifier {
         return items.sorted { $0.createdAt > $1.createdAt }
     }
 
-    private static func kind(body: String, source: Source, isMyPR: Bool, participated: Bool, ctx: ClassifierContext) -> (FeedKind, String?)? {
+    private static func kind(body: String, source: Source, isMyPR: Bool, quotesMe: Bool, ctx: ClassifierContext) -> (FeedKind, String?)? {
         let unquoted = stripQuotes(body)
         if mentions(unquoted, ctx.me) { return (.mention, nil) }
         if let team = ctx.teams.first(where: { mentions(unquoted, $0) }) { return (.teamMention, team) }
         if case .thread(true) = source { return (.reply, nil) }
-        guard participated else { return nil }
-        // On someone else's PR, a comment that @-mentions other people is addressed to them.
-        if !isMyPR && mentionsAnyone(unquoted) { return nil }
+        // On someone else's PR, the rest is between the author and their reviewers, even after I reviewed.
+        guard isMyPR else { return quotesMe ? (.reply, nil) : nil }
 
         let hasBody = hasText(body)
         switch source {
@@ -106,12 +114,23 @@ public enum Classifier {
         return text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
-    static func mentionsAnyone(_ text: String) -> Bool {
-        text.range(of: "(?<![A-Za-z0-9_/@-])@[A-Za-z0-9][A-Za-z0-9-]*", options: .regularExpression) != nil
-    }
-
     private static func hasText(_ text: String) -> Bool {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    /// The text a comment quotes, one level deep, so quoting a comment that itself quoted me isn't a reply to me.
+    static func quotedText(_ text: String) -> String {
+        let lines = text.components(separatedBy: .newlines).compactMap { line -> String? in
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard trimmed.hasPrefix(">") else { return nil }
+            let inner = trimmed.dropFirst().trimmingCharacters(in: .whitespaces)
+            return inner.hasPrefix(">") ? nil : inner
+        }
+        return collapse(lines.joined(separator: " "))
+    }
+
+    private static func collapse(_ s: String) -> String {
+        s.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
     }
 
     /// Drops markdown quote lines, so quoting a comment that mentions me isn't a new mention.
@@ -127,9 +146,6 @@ public enum Classifier {
             .replacingOccurrences(of: "<!--[\\s\\S]*?-->", with: "", options: .regularExpression)
             .replacingOccurrences(of: "<img[^>]*>|!\\[[^\\]]*\\]\\([^)]*\\)", with: "[image]", options: .regularExpression)
             .replacingOccurrences(of: "</?[a-zA-Z][^>]*>", with: "", options: .regularExpression)
-        func collapse(_ s: String) -> String {
-            s.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
-        }
         var collapsed = collapse(stripQuotes(withoutHTMLComments))
         // A comment that is only a quote still says something, so show the quote.
         if collapsed.isEmpty {

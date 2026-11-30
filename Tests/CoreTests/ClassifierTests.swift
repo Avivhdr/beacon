@@ -52,17 +52,43 @@ private func kinds(_ detail: PRDetail, since: Double = 0) -> [String: FeedKind] 
         [comment("a", me, "why?", at: 1), comment("b", mona, "because", at: 2)],
         [comment("c", mona, "unrelated thread", at: 3)],
     ]))
-    // "c" counts because I commented on the PR before it, just not as a reply.
-    #expect(result == ["b": .reply, "c": .comment])
+    #expect(result == ["b": .reply])
 }
 
-@Test func othersPRBeforeIParticipatedIsIgnored() {
+@Test func othersPRIgnoresActivityEvenAfterIReviewed() {
+    // I commented and approved with a note, then another reviewer approved with a note meant for the author.
+    let hubot = Author(login: "hubot")
+    let result = kinds(pr(author: mona,
+        comments: [comment("mine", me, "question", at: 1), comment("after", mona, "answer", at: 3)],
+        reviews: [
+            review("myApproval", me, "APPROVED", "All comments addressed, no new issues.", at: 2),
+            review("bare", Author(login: "octocat"), "APPROVED", at: 4),
+            review("withNote", hubot, "APPROVED", "Looks fine from a platform perspective.", at: 5),
+            review("changes", hubot, "CHANGES_REQUESTED", "Needs a test", at: 6),
+        ]
+    ))
+    #expect(result.isEmpty)
+}
+
+@Test func quoteReplyOnOthersPR() {
+    let hubot = Author(login: "hubot")
     let result = kinds(pr(author: mona, comments: [
-        comment("before", mona, "hi", at: 1),
-        comment("mine", me, "question", at: 2),
-        comment("after", mona, "answer", at: 3),
+        comment("before", mona, "> Should this wrap the error?\nNo", at: 0),
+        comment("long", me, "Should this wrap the error?\r\n\r\nIt loses the stack otherwise.", at: 1),
+        comment("short", me, "Why?", at: 2),
+        comment("hubotReplies", hubot, "> Why?\n\nThe stack is logged already", at: 3),
+        comment("whole", mona, "> Should this wrap the error?\r\n> \r\n> It loses the stack otherwise.\r\n\r\nDone", at: 4),
+        comment("part", mona, "> It loses the stack otherwise.\n\nGood point", at: 5),
+        comment("shortWhole", mona, "> Why?\n\nBecause", at: 6),
+        comment("shortPart", mona, "> the stack\n\nwhich one?", at: 7),
+        comment("quotesHubot", mona, "> > Why?\n> \n> The stack is logged already\n\nAgreed", at: 8),
+        comment("meQuotingHubot", me, "> The stack is logged already\n\nOnly at debug level.", at: 9),
+        comment("quotesMeQuotingHubot", mona, "> > The stack is logged already\n> \n> Only at debug level.\n\nFair", at: 10),
+        comment("quotesHubotAgain", mona, "> The stack is logged already\n\nYes", at: 11),
     ]))
-    #expect(result == ["after": .comment])
+    #expect(result == [
+        "hubotReplies": .reply, "whole": .reply, "part": .reply, "shortWhole": .reply, "quotesMeQuotingHubot": .reply,
+    ])
 }
 
 @Test func mentions() {
@@ -126,13 +152,6 @@ private func kinds(_ detail: PRDetail, since: Double = 0) -> [String: FeedKind] 
 
 @Test func commentAddressedToSomeoneElse() {
     let hubot = Author(login: "hubot")
-    let othersPR = kinds(pr(author: mona, comments: [
-        comment("mine", me, "question", at: 1),
-        comment("toMona", hubot, "@mona any impact?", at: 2),
-        comment("toAll", hubot, "any impact?", at: 3),
-    ]))
-    #expect(othersPR == ["toAll": .comment])
-
     let myPR = kinds(pr(author: me, comments: [comment("toMona", hubot, "@mona can you check this?", at: 2)]))
     #expect(myPR == ["toMona": .comment])
 
