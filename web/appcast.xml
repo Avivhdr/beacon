@@ -3,21 +3,20 @@
     <channel>
         <title>Beacon</title>
         <item>
-            <title>1.4.0</title>
-            <pubDate>Mon, 30 Nov 2026 11:09:57 +0100</pubDate>
+            <title>1.5.0</title>
+            <pubDate>Mon, 30 Nov 2026 15:17:40 +0100</pubDate>
             <link>https://beacon-for-github.vercel.app</link>
-            <sparkle:version>6</sparkle:version>
-            <sparkle:shortVersionString>1.4.0</sparkle:shortVersionString>
+            <sparkle:version>7</sparkle:version>
+            <sparkle:shortVersionString>1.5.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description><![CDATA[<p>Unread now shows less activity from pull requests that are not yours.</p>
+            <description><![CDATA[<p>Unread now shows who opened each pull request.</p>
 <ul>
-<li>Before, after you commented on someone else's pull request, all later comments and reviews with text from anyone came into Unread.</li>
-<li>Unread no longer shows these items on pull requests that are not yours: new comments from other people, approvals with a note, and change requests. These are for the author, even if you reviewed the pull request.</li>
-<li>Unread still shows mentions of you or your team, replies in inline threads you wrote in, and comments that quote you.</li>
-<li>On the conversation tab, people reply by quoting your comment. Beacon now shows that as a reply to you.</li>
+<li>The line under a pull request's title starts with the author's avatar and login. On your own pull requests it says YOUR PR.</li>
+<li>The avatar turns grey when you have read everything on that pull request.</li>
+<li>Avatars load from avatars.githubusercontent.com. Beacon does not send your token there.</li>
 </ul>
 ]]></description>
-            <enclosure url="https://github.com/Avivhdr/beacon/releases/download/v1.4.0/Beacon-1.4.0.zip" length="2766242" type="application/octet-stream" sparkle:edSignature="u2t0yDwamw9CJVv8r8xV/CvzfLl5HA083++sz3xC9QAH782QBB8gU57McRMAvFFynQpRY9CMPtm/y7+MqzyzBg=="/>
+            <enclosure url="https://github.com/Avivhdr/beacon/releases/download/v1.5.0/Beacon-1.5.0.zip" length="2800188" type="application/octet-stream" sparkle:edSignature="M2CLtpZOt+e8EpCja0GUz8zubIif/1kiTyu5EviODZQoSfgvlsiSBlPtwvfXgKiIdcdxwuaGZcyBTrMleb3gBQ=="/>
         </item>
     </channel>
 </rss>
