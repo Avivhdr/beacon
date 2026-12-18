@@ -86,6 +86,8 @@ Items on the same pull request sit together under its title, and each day lists 
 
 Opening an item marks it read. The check button on hover marks it read without opening it. The link button next to it copies the link to that comment or review. Pull requests in the Reviews and Mine tabs have the same link button on hover, and every row has "Copy Link" in its right-click menu. When a pull request has no unread items left, Beacon marks that GitHub notification thread read too. Anything you read on github.com is marked read here.
 
+The search line at the top of Unread looks through everything Beacon has saved, read items included, which is the last 14 days. Every word you type has to show up in the comment, the commenter's login, the pull request title, or its repo and number. `from:login` (or `@login`) matches only what that person wrote. While you search, every pull request unfolds and each match shows its whole comment. For anything older, "Search on GitHub" runs the same search on github.com, over pull requests you're involved in. Escape clears the search.
+
 ## Config
 
 Beacon writes `~/.config/beacon/config.json` on first launch, with defaults. "Open config file" in the panel's ⋯ menu opens it. Beacon reads the file again on every poll.

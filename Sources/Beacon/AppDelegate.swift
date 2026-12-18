@@ -75,7 +75,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         let host = NSHostingView(rootView: PanelView(model: model, updater: updater) { [weak self] in self?.openFilters() })
         host.frame = NSRect(origin: .zero, size: PanelView.size)
         panel.contentView = host
-        panel.onCancel = { [weak self] in self?.hidePanel() }
+        // Escape clears a search first, then closes.
+        panel.onCancel = { [weak self] in
+            guard let self else { return }
+            if !self.model.feedQuery.isEmpty { self.model.feedQuery = "" } else { self.hidePanel() }
+        }
         NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.panel.isVisible else { return }

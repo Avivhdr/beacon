@@ -66,7 +66,7 @@ public enum Classifier {
                 id: id, kind: kind, team: team, actor: author.login, pr: pr.ref,
                 prTitle: pr.title, prState: pr.state, onMyPR: isMyPR,
                 prAuthor: pr.author?.login, prAuthorAvatar: pr.author?.avatarURL,
-                snippet: snippet, url: url, createdAt: date
+                snippet: snippet, text: searchText(body), url: url, createdAt: date
             ))
         }
 
@@ -143,15 +143,28 @@ public enum Classifier {
     }
 
     static func snippetText(_ text: String) -> String {
+        let plain = plainText(text)
+        return plain.count > 240 ? String(plain.prefix(240)) + "…" : plain
+    }
+
+    /// The comment for search, only when the snippet cut it short. Capped so one huge comment
+    /// doesn't bloat the saved state.
+    static func searchText(_ text: String) -> String? {
+        let plain = plainText(text)
+        guard plain.count > 240 else { return nil }
+        return String(plain.prefix(4000))
+    }
+
+    static func plainText(_ text: String) -> String {
         let withoutHTMLComments = text
             .replacingOccurrences(of: "<!--[\\s\\S]*?-->", with: "", options: .regularExpression)
             .replacingOccurrences(of: "<img[^>]*>|!\\[[^\\]]*\\]\\([^)]*\\)", with: "[image]", options: .regularExpression)
             .replacingOccurrences(of: "</?[a-zA-Z][^>]*>", with: "", options: .regularExpression)
-        var collapsed = collapse(stripQuotes(withoutHTMLComments))
+        let collapsed = collapse(stripQuotes(withoutHTMLComments))
         // A comment that is only a quote still says something, so show the quote.
         if collapsed.isEmpty {
-            collapsed = collapse(withoutHTMLComments.replacingOccurrences(of: "(?m)^\\s*>\\s?", with: "", options: .regularExpression))
+            return collapse(withoutHTMLComments.replacingOccurrences(of: "(?m)^\\s*>\\s?", with: "", options: .regularExpression))
         }
-        return collapsed.count > 240 ? String(collapsed.prefix(240)) + "…" : collapsed
+        return collapsed
     }
 }

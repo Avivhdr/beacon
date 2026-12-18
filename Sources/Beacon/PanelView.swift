@@ -514,33 +514,61 @@ private struct NotificationsTab: View {
     @ObservedObject var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var search: FeedSearch { FeedSearch(model.feedQuery) }
+    private var searching: Bool { !search.isEmpty }
+
+    /// A search looks through read items too, since the comment you remember is usually one you've read.
     private var shown: [FeedItem] {
-        model.showRead ? model.items : model.items.filter { !$0.read }
+        if searching { return search.filter(model.items) }
+        return model.showRead ? model.items : model.items.filter { !$0.read }
     }
 
     private var readCount: Int { model.items.count - model.unreadCount }
 
     var body: some View {
-        Group {
-            if model.items.isEmpty {
-                AllClear(
-                    title: "No signal yet",
-                    detail: "Comments on your PRs, replies to your threads and @mentions land here. Review requests live in the other tab.",
-                    seed: model.panelOpens
-                )
-            } else if shown.isEmpty {
-                AllClear(title: "All clear", detail: nil, seed: model.panelOpens) {
-                    Button("Show \(readCount) read") {
-                        withAnimation(.arrive()) { model.showRead = true }
-                    }
-                    .buttonStyle(PillButton())
-                }
-                .transition(.opacity.combined(with: .scale(scale: 0.96)))
-            } else {
-                list
+        VStack(spacing: 0) {
+            if !model.items.isEmpty {
+                FeedSearchField(query: $model.feedQuery, matches: searching ? shown.count : nil)
             }
+            Group {
+                if model.items.isEmpty {
+                    AllClear(
+                        title: "No signal yet",
+                        detail: "Comments on your PRs, replies to your threads and @mentions land here. Review requests live in the other tab.",
+                        seed: model.panelOpens
+                    )
+                } else if searching && shown.isEmpty {
+                    AllClear(
+                        title: "No match",
+                        detail: "Beacon keeps the last 14 days. GitHub can search further back.",
+                        seed: model.panelOpens
+                    ) {
+                        searchOnGitHub
+                    }
+                    .transition(.opacity)
+                } else if shown.isEmpty {
+                    AllClear(title: "All clear", detail: nil, seed: model.panelOpens) {
+                        Button("Show \(readCount) read") {
+                            withAnimation(.arrive()) { model.showRead = true }
+                        }
+                        .buttonStyle(PillButton())
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                } else {
+                    list
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(reduceMotion ? nil : .arrive(0.4), value: shown.isEmpty)
         }
-        .animation(reduceMotion ? nil : .arrive(0.4), value: shown.isEmpty)
+    }
+
+    @ViewBuilder private var searchOnGitHub: some View {
+        if let url = search.gitHubURL(knownLogins: model.feedLogins) {
+            Button("Search on GitHub") { NSWorkspace.shared.open(url) }
+                .buttonStyle(PillButton())
+                .help("Pull requests you're involved in, with comments that match")
+        }
     }
 
     private var list: some View {
@@ -555,7 +583,8 @@ private struct NotificationsTab: View {
                     Section {
                         ForEach(Array(day.threads.enumerated()), id: \.element.id) { threadIndex, thread in
                             let first = starts[dayIndex] + 1 + day.threads[..<threadIndex].reduce(0) { $0 + 1 + $1.items.count }
-                            let collapsed = model.collapsedPRs.contains(thread.id)
+                            // A match inside a folded pull request would be hidden, so search unfolds everything.
+                            let collapsed = !searching && model.collapsedPRs.contains(thread.id)
                             ThreadHeader(
                                 thread: thread,
                                 collapsed: collapsed,
@@ -568,7 +597,7 @@ private struct NotificationsTab: View {
                             .transition(.opacity)
                             if !collapsed {
                                 ForEach(Array(thread.items.enumerated()), id: \.element.id) { index, item in
-                                    FeedRow(item: item, open: { model.open(item) }, dismiss: {
+                                    FeedRow(item: item, expanded: searching, open: { model.open(item) }, dismiss: {
                                         withAnimation(reduceMotion ? nil : .arrive(0.4)) { model.markRead(item) }
                                     })
                                     .staggeredReveal(first + 1 + index)
@@ -580,7 +609,16 @@ private struct NotificationsTab: View {
                         RuledHeader(title: day.title)
                     }
                 }
-                if readCount > 0 {
+                if searching {
+                    HStack(spacing: 10) {
+                        Text("Older than 14 days?")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Palette.faint)
+                        searchOnGitHub
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 16)
+                } else if readCount > 0 {
                     Button(model.showRead ? "Hide read" : "Show \(readCount) read") {
                         withAnimation(reduceMotion ? nil : .arrive()) { model.showRead.toggle() }
                     }
@@ -593,6 +631,70 @@ private struct NotificationsTab: View {
             .animation(reduceMotion ? nil : .arrive(0.4), value: shown.map(\.id))
         }
         .scrollIndicators(.never)
+    }
+}
+
+/// The search line over the Unread list. Words match the comment, the commenter, the pull request title,
+/// and its repo. `from:login` narrows to one commenter.
+private struct FeedSearchField: View {
+    @Binding var query: String
+    /// How many items match, while there's a query.
+    let matches: Int?
+    @FocusState private var focused: Bool
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(focused || !query.isEmpty ? Palette.amber : Palette.faint)
+            // The placeholder is drawn by hand. A plain field ignores the prompt's color and draws it bright.
+            TextField("", text: $query)
+                .textFieldStyle(.plain)
+                .background(alignment: .leading) {
+                    if query.isEmpty {
+                        Text("Search comments, people, pull requests")
+                            .font(.system(size: 12))
+                            .foregroundStyle(Palette.faint)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .font(.system(size: 12))
+                .foregroundStyle(Palette.text)
+                .focused($focused)
+                // Escape clears the search, and a second one lets the panel close.
+                .onExitCommand {
+                    if query.isEmpty { focused = false } else { query = "" }
+                }
+                .accessibilityLabel("Search the feed")
+            if let matches {
+                Text(matches == 1 ? "1 match" : "\(matches) matches")
+                    .readout(size: 8.5, tracking: 1.2)
+                    .foregroundStyle(matches > 0 ? Palette.amber : Palette.faint)
+                    .fixedSize()
+                    .transition(.opacity)
+                Button {
+                    query = ""
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .bold))
+                }
+                .buttonStyle(ChromeButton())
+                .help("Clear the search")
+            }
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 10)
+        .frame(height: 34)
+        .background(Color.white.opacity(focused ? 0.03 : hovering ? 0.02 : 0))
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(focused ? Palette.amber.opacity(0.35) : Palette.hairline).frame(height: 1)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { focused = true }
+        .onHover { hovering = $0 }
+        .animation(.arrive(0.2), value: matches == nil)
+        .help("Type words from the comment or a name. from:login matches only that person.")
     }
 }
 
@@ -652,96 +754,116 @@ private struct ThreadHeader: View {
         return thread.author.map { "by \($0), " } ?? ""
     }
 
+    // Split into pieces: as one expression, Xcode 27's type checker gives up on this body.
     var body: some View {
-        Button(action: toggle) {
-            HStack(alignment: .top, spacing: 9) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(hovering ? Palette.amber : Palette.dim)
-                    .rotationEffect(.degrees(collapsed ? 0 : 90))
-                    .frame(width: 12, height: 18)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(thread.title)
-                        .font(.system(size: 13.5, weight: .medium))
-                        .foregroundStyle(unread == 0 || thread.isClosed ? Palette.dim : Palette.text)
-                        .strikethrough(thread.isClosed, color: Palette.faint)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 6) {
-                        ThreadAuthor(thread: thread, lit: unread > 0)
-                        Text(verbatim: "\(thread.pr.name)#\(thread.pr.number)" + (thread.isClosed ? " · \(thread.prState.lowercased())" : ""))
-                            .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(Palette.faint)
-                            .lineLimit(1)
-                            .layoutPriority(1)
+        Button(action: toggle) { row }
+            .buttonStyle(.plain)
+            .overlay(alignment: .top) {
+                if divider {
+                    Rectangle().fill(Palette.hairline).frame(height: 1).padding(.horizontal, 18)
+                }
+            }
+            .overlay(alignment: .topTrailing) { hoverControls }
+            .onHover { over in withAnimation(.arrive(0.2)) { hovering = over } }
+            .contextMenu { menu }
+            .help(thread.pr.repo)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(thread.title), \(ownerPhrase)\(thread.pr.name) \(thread.pr.number), \(unread) unread")
+            .accessibilityValue(collapsed ? "collapsed" : "expanded")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.default, toggle)
+            .accessibilityAction(named: "Open pull request", open)
+            .accessibilityAction(named: "Mark all read", markRead)
+    }
+
+    private var row: some View {
+        HStack(alignment: .top, spacing: 9) {
+            Image(systemName: "chevron.right")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(hovering ? Palette.amber : Palette.dim)
+                .rotationEffect(.degrees(collapsed ? 0 : 90))
+                .frame(width: 12, height: 18)
+            titleBlock
+            Spacer(minLength: 8)
+            counts
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 12)
+        .padding(.bottom, collapsed ? 12 : 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(hovering ? 0.035 : 0))
+        .contentShape(Rectangle())
+    }
+
+    private var repoLabel: String {
+        let number = "\(thread.pr.name)#\(thread.pr.number)"
+        return thread.isClosed ? "\(number) · \(thread.prState.lowercased())" : number
+    }
+
+    private var titleBlock: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(thread.title)
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(unread == 0 || thread.isClosed ? Palette.dim : Palette.text)
+                .strikethrough(thread.isClosed, color: Palette.faint)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                ThreadAuthor(thread: thread, lit: unread > 0)
+                Text(verbatim: repoLabel)
+                    .font(.system(size: 10.5, design: .monospaced))
+                    .foregroundStyle(Palette.faint)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+            }
+        }
+    }
+
+    private var counts: some View {
+        HStack(spacing: 8) {
+            if collapsed {
+                HStack(spacing: 4) {
+                    ForEach(thread.items.prefix(Self.maxDots)) { item in
+                        Circle()
+                            .fill(item.read ? Palette.faint : kindLook(item).color)
+                            .frame(width: 5, height: 5)
                     }
                 }
-                Spacer(minLength: 8)
-                HStack(spacing: 8) {
-                    if collapsed {
-                        HStack(spacing: 4) {
-                            ForEach(thread.items.prefix(Self.maxDots)) { item in
-                                Circle()
-                                    .fill(item.read ? Palette.faint : kindLook(item).color)
-                                    .frame(width: 5, height: 5)
-                            }
-                        }
-                        .transition(.opacity)
-                    }
-                    // Unread items in amber; once they're all read, the total in grey.
-                    Text(verbatim: "\(unread > 0 ? unread : thread.items.count)")
-                        .font(.system(size: 10.5, weight: .medium, design: .monospaced))
-                        .foregroundStyle(unread > 0 ? Palette.amber : Palette.faint)
-                        .frame(minWidth: 14, alignment: .trailing)
-                        .contentTransition(.numericText(value: Double(unread)))
-                }
-                .frame(height: 18)
-                .opacity(hovering ? 0 : 1)
+                .transition(.opacity)
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 12)
-            .padding(.bottom, collapsed ? 12 : 2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white.opacity(hovering ? 0.035 : 0))
-            .contentShape(Rectangle())
+            // Unread items in amber; once they're all read, the total in grey.
+            Text(verbatim: "\(unread > 0 ? unread : thread.items.count)")
+                .font(.system(size: 10.5, weight: .medium, design: .monospaced))
+                .foregroundStyle(unread > 0 ? Palette.amber : Palette.faint)
+                .frame(minWidth: 14, alignment: .trailing)
+                .contentTransition(.numericText(value: Double(unread)))
         }
-        .buttonStyle(.plain)
-        .overlay(alignment: .top) {
-            if divider {
-                Rectangle().fill(Palette.hairline).frame(height: 1).padding(.horizontal, 18)
-            }
-        }
-        .overlay(alignment: .topTrailing) {
-            if hovering {
-                HoverControls {
-                    if let url = thread.pr.webURL { CopyLinkButton(url: url.absoluteString) }
-                    Button(action: open) { Image(systemName: "arrow.up.right") }
+        .frame(height: 18)
+        .opacity(hovering ? 0 : 1)
+    }
+
+    @ViewBuilder private var hoverControls: some View {
+        if hovering {
+            HoverControls {
+                if let url = thread.pr.webURL { CopyLinkButton(url: url.absoluteString) }
+                Button(action: open) { Image(systemName: "arrow.up.right") }
+                    .buttonStyle(ChromeButton())
+                    .help("Open the pull request")
+                if unread > 0 {
+                    Button(action: markRead) { Image(systemName: "checkmark") }
                         .buttonStyle(ChromeButton())
-                        .help("Open the pull request")
-                    if unread > 0 {
-                        Button(action: markRead) { Image(systemName: "checkmark") }
-                            .buttonStyle(ChromeButton())
-                            .help("Mark \(unread == 1 ? "it" : "all \(unread)") read")
-                    }
+                        .help(unread == 1 ? "Mark it read" : "Mark all \(unread) read")
                 }
-                .padding(.top, 8)
-                .padding(.trailing, 10)
             }
+            .padding(.top, 8)
+            .padding(.trailing, 10)
         }
-        .onHover { over in withAnimation(.arrive(0.2)) { hovering = over } }
-        .contextMenu {
-            Button("Open Pull Request", action: open)
-            if let url = thread.pr.webURL { Button("Copy Link") { copyLink(url.absoluteString) } }
-            if unread > 0 { Button("Mark All Read", action: markRead) }
-        }
-        .help(thread.pr.repo)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(thread.title), \(ownerPhrase)\(thread.pr.name) \(thread.pr.number), \(unread) unread")
-        .accessibilityValue(collapsed ? "collapsed" : "expanded")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(.default, toggle)
-        .accessibilityAction(named: "Open pull request", open)
-        .accessibilityAction(named: "Mark all read", markRead)
+    }
+
+    @ViewBuilder private var menu: some View {
+        Button("Open Pull Request", action: open)
+        if let url = thread.pr.webURL { Button("Copy Link") { copyLink(url.absoluteString) } }
+        if unread > 0 { Button("Mark All Read", action: markRead) }
     }
 }
 
@@ -781,6 +903,8 @@ private struct ThreadAuthor: View {
 /// One item under its pull request. The thread header carries the title, so the row is who, what, and when.
 private struct FeedRow: View {
     let item: FeedItem
+    /// Shows the whole comment instead of two lines, so a search hit past the snippet is visible.
+    var expanded = false
     let open: () -> Void
     let dismiss: () -> Void
     @State private var hovering = false
@@ -806,10 +930,10 @@ private struct FeedRow: View {
                     }
                     .frame(height: 22)
                     if !item.snippet.isEmpty {
-                        Text(item.snippet)
+                        Text(expanded ? (item.text ?? item.snippet) : item.snippet)
                             .font(.system(size: 12))
                             .foregroundStyle(item.read ? Palette.faint : Palette.dim)
-                            .lineLimit(2)
+                            .lineLimit(expanded ? 12 : 2)
                             .lineSpacing(1.5)
                     }
                 }

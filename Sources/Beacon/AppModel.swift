@@ -46,6 +46,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var isRefreshing = false
     /// Notifications tab shows read items too. Reset every time the panel opens.
     @Published var showRead = false
+    /// Search in the Unread tab. Kept between opens, so you can open a match and come back to the rest.
+    @Published var feedQuery = ""
     /// Bumped each time the panel opens, so its content rebuilds and plays its entrance.
     @Published private(set) var panelOpens = 0
     /// False while the panel is ordered out. The panel drops its views then, so a sync doesn't redraw it.
@@ -67,6 +69,9 @@ final class AppModel: ObservableObject {
     private var loop: Task<Void, Never>?
 
     var config: Config { engine.config }
+    /// Everyone who has commented in the saved feed, for turning a typed name into a GitHub `commenter:`.
+    var feedLogins: Set<String> { Set(items.map(\.actor)) }
+
     var unreadCount: Int { items.filter { !$0.read }.count }
     var mineCount: Int { mine.reduce(0) { $0 + $1.count } }
 

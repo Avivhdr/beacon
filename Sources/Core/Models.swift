@@ -121,11 +121,14 @@ public struct FeedItem: Codable, Identifiable, Hashable {
     public var prAuthor: String?
     public var prAuthorAvatar: String?
     public var snippet: String
+    /// The whole comment as plain text, for search. The snippet stops at 240 characters.
+    /// nil for items saved before Beacon kept it.
+    public var text: String?
     public var url: String
     public var createdAt: Date
     public var read: Bool
 
-    public init(id: String, kind: FeedKind, team: String? = nil, actor: String, pr: PRRef, prTitle: String, prState: String, onMyPR: Bool, prAuthor: String? = nil, prAuthorAvatar: String? = nil, snippet: String, url: String, createdAt: Date, read: Bool = false) {
+    public init(id: String, kind: FeedKind, team: String? = nil, actor: String, pr: PRRef, prTitle: String, prState: String, onMyPR: Bool, prAuthor: String? = nil, prAuthorAvatar: String? = nil, snippet: String, text: String? = nil, url: String, createdAt: Date, read: Bool = false) {
         self.id = id
         self.kind = kind
         self.team = team
@@ -137,6 +140,7 @@ public struct FeedItem: Codable, Identifiable, Hashable {
         self.prAuthor = prAuthor
         self.prAuthorAvatar = prAuthorAvatar
         self.snippet = snippet
+        self.text = text
         self.url = url
         self.createdAt = createdAt
         self.read = read

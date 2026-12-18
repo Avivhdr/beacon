@@ -21,6 +21,12 @@ enum Snapshotter {
         let mergedRepos = populated(now: now)
         mergedRepos.mergedByRepo = true
         capture(dir, "merged-repos.png", tab: .merged, model: mergedRepos)
+        let searched = populated(now: now)
+        searched.feedQuery = "from:mona"
+        capture(dir, "unread-search.png", tab: .notifications, model: searched)
+        let missed = populated(now: now)
+        missed.feedQuery = "assertive mona"
+        capture(dir, "unread-search-none.png", tab: .notifications, model: missed)
         capture(dir, "unread-empty.png", tab: .notifications, model: quiet(now: now))
         capture(dir, "unread-all-clear.png", tab: .notifications, model: allRead(now: now))
         capture(dir, "to-review-empty.png", tab: .reviews, model: quiet(now: now))
